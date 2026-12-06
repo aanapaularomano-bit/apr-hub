@@ -27,9 +27,11 @@ type Item = { monthKey: string; idx: number; cliente: string; valor: number; dia
 export default function FinanceiroAReceber({ db, eurRate, onMarcarRecebido }: {
   db: Record<string, any>;
   eurRate: number;
-  onMarcarRecebido: (monthKey: string, idx: number) => void;
+  onMarcarRecebido: (monthKey: string, idx: number, recebido: boolean) => void;
 }) {
   const [copiado, setCopiado] = useState<string | null>(null);
+  // Clique sem querer: o primeiro clique só pede confirmação
+  const [confirmando, setConfirmando] = useState<string | null>(null);
   const hoje = new Date();
   const d0 = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
   const fimSemana = new Date(d0.getTime() + 7 * 86400000);
@@ -78,12 +80,23 @@ export default function FinanceiroAReceber({ db, eurRate, onMarcarRecebido }: {
     });
   };
 
-  const btnRecebi = (i: Item) => (
-    <button
-      onClick={() => onMarcarRecebido(i.monthKey, i.idx)}
-      style={{ background: 'rgba(34,197,94,.12)', border: '1px solid rgba(34,197,94,.4)', color: '#22C55E', borderRadius: 6, padding: '5px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
-    >✓ Recebi</button>
-  );
+  const btnRecebi = (i: Item) => {
+    const key = i.monthKey + i.idx;
+    const conf = confirmando === key;
+    return (
+      <button
+        onClick={() => {
+          if (!conf) { setConfirmando(key); setTimeout(() => setConfirmando(c => c === key ? null : c), 4000); return; }
+          setConfirmando(null);
+          onMarcarRecebido(i.monthKey, i.idx, true);
+        }}
+        onBlur={() => conf && setConfirmando(null)}
+        style={conf
+          ? { background: '#22C55E', border: '1px solid #22C55E', color: '#0b1a10', borderRadius: 6, padding: '5px 10px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+          : { background: 'transparent', border: '1px solid var(--line)', color: 'var(--text-soft)', borderRadius: 6, padding: '5px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
+      >{conf ? 'Confirmar recebimento?' : 'Recebi'}</button>
+    );
+  };
 
   const linha = (i: Item, detalhe: ReactNode, extra?: ReactNode) => (
     <div key={i.monthKey + i.idx} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: '1px solid var(--line-soft)', flexWrap: 'wrap' }}>
@@ -110,6 +123,10 @@ export default function FinanceiroAReceber({ db, eurRate, onMarcarRecebido }: {
   );
 
   const [, mAtual] = mesAtual.split('-').map(Number);
+  const recebidosMes = (db[mesAtual]?.['rec-pj'] || [])
+    .map((r: any, idx: number) => ({ idx, cliente: (r.cliente || 'Sem nome').trim(), valor: toBRL(r), recebido: r.recebido }))
+    .filter((r: any) => r.recebido && r.valor > 0)
+    .sort((a: any, b: any) => a.cliente.localeCompare(b.cliente));
 
   return (
     <section>
@@ -156,6 +173,25 @@ export default function FinanceiroAReceber({ db, eurRate, onMarcarRecebido }: {
 
       {grupo('⚪ Sem dia definido', 'var(--line)', semDia, i =>
         linha(i, <span>{mesLabel(i.monthKey)} · sem dia de pagamento</span>)
+      )}
+      {recebidosMes.length > 0 && (
+        <div className="block" style={{ borderLeft: '3px solid #22C55E' }}>
+          <div className="block-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <div className="block-title">✅ Recebidos em {MESES_LONGOS[mAtual - 1].toLowerCase()} <span style={{ color: 'var(--text-dim)', fontWeight: 400 }}>({recebidosMes.length})</span></div>
+            <div style={{ fontFamily: 'JetBrains Mono,monospace', fontWeight: 600, color: '#22C55E' }}>{fmt(recebidoMes)}</div>
+          </div>
+          <div className="block-body" style={{ paddingTop: 0 }}>
+            {recebidosMes.map((r: any) => (
+              <div key={r.idx} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: '1px solid var(--line-soft)', flexWrap: 'wrap' }}>
+                <div style={{ flex: '1 1 180px', minWidth: 0, fontSize: 14, color: 'var(--text-soft)' }}>{r.cliente}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
+                  <span style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: 14, color: '#22C55E', minWidth: 80, textAlign: 'right' }}>{fmt(r.valor)}</span>
+                  <button className="btn" title="Voltar para a receber" style={{ fontSize: 12, padding: '5px 10px' }} onClick={() => onMarcarRecebido(mesAtual, r.idx, false)}>↩ Desfazer</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
     </section>
   );

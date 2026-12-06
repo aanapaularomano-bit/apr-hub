@@ -1451,12 +1451,12 @@ export default function FinanceiroPage() {
           <FinanceiroAReceber
             db={db}
             eurRate={eurRate}
-            onMarcarRecebido={(monthKey, idx) => {
+            onMarcarRecebido={(monthKey, idx, recebido) => {
               const cur = db[monthKey];
               if (!cur) return;
               const upd = JSON.parse(JSON.stringify(cur));
               if (!upd['rec-pj']?.[idx]) return;
-              upd['rec-pj'][idx].recebido = true;
+              upd['rec-pj'][idx].recebido = recebido;
               setDb(prev => ({ ...prev, [monthKey]: upd }));
               saveMonth(monthKey, upd);
             }}
