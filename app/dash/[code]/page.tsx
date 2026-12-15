@@ -1,13 +1,8 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { createClient } from '@supabase/supabase-js';
 import { useParams } from 'next/navigation';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
 
 /* ═══════════════════════════════════════════════════════════
    HELPERS
@@ -1040,8 +1035,8 @@ export default function DashPage() {
   useEffect(() => { if (code) load(); }, [code]);
 
   async function load() {
-    const { data } = await supabase.from('client_dashboards').select('*').eq('dash_code', code).single();
-    setDash(data);
+    const res = await fetch('/api/dash/' + encodeURIComponent(code), { cache: 'no-store' });
+    setDash(res.ok ? await res.json() : null);
     setLoading(false);
   }
 

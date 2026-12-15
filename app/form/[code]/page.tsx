@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { supabase } from '@/lib/supabase';
 import { useParams } from 'next/navigation';
 
 const inputS = { width: '100%', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 10, padding: '12px 16px', color: '#1a1a2e', fontSize: 15, outline: 'none', boxSizing: 'border-box' as const, fontFamily: "'DM Sans', system-ui, sans-serif" };
@@ -28,8 +27,9 @@ export default function FormPage() {
 
   async function loadForm() {
     setLoading(true);
-    const { data: f, error } = await supabase.from('client_forms').select('*').eq('form_code', code).single();
-    if (error || !f) { setError('Formulário não encontrado'); setLoading(false); return; }
+    const res = await fetch('/api/form/' + encodeURIComponent(code), { cache: 'no-store' });
+    const f = res.ok ? await res.json() : null;
+    if (!f) { setError('Formulário não encontrado'); setLoading(false); return; }
     if (f.status === 'preenchido') { setSubmitted(true); }
     setForm(f);
     // Pre-fill if already has data
@@ -54,8 +54,8 @@ export default function FormPage() {
     if (!data.nome_socio || !data.email || !data.whatsapp) { setError('Preencha os campos obrigatórios'); return; }
     setSubmitting(true);
     setError('');
-    const { error } = await supabase.from('client_forms').update({ ...data, status: 'preenchido', updated_at: new Date().toISOString() }).eq('form_code', code);
-    if (error) { setError('Erro ao enviar. Tente novamente.'); setSubmitting(false); return; }
+    const res = await fetch('/api/form/' + encodeURIComponent(code), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    if (!res.ok) { setError('Erro ao enviar. Tente novamente.'); setSubmitting(false); return; }
     setSubmitted(true);
     setSubmitting(false);
   }
